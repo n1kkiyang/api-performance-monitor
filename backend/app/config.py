@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     # Give up on a request that takes longer than this.
     request_timeout_seconds: float = 10.0
 
+    # Check results older than this many days are deleted automatically.
+    retention_days: int = 30
+    # How often the cleanup runs (3600 seconds = once an hour).
+    cleanup_interval_seconds: int = 3600
+
 
 # One shared settings object the rest of the app imports.
 settings = Settings()
