@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import Depends, FastAPI
 from sqlalchemy import text
@@ -6,22 +7,32 @@ from sqlalchemy.orm import Session
 
 from app.database import engine, get_db
 from app.models import Base
-from app.routers import monitors
+from app.routers import monitors, results
+from app.services.checker import run_checker
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Runs once when the server starts: create any tables that don't exist yet.
-    # (It never changes or deletes existing tables.)
+    # --- Startup ---
+    # Create any tables that don't exist yet (never changes existing ones).
     Base.metadata.create_all(bind=engine)
-    yield
-    # Anything after "yield" would run when the server shuts down.
+    # Start the checker loop in the background; the server keeps going.
+    checker_task = asyncio.create_task(run_checker())
+
+    yield  # the server runs and handles requests while we're paused here
+
+    # --- Shutdown ---
+    # Stop the checker cleanly, so no check is left half-done.
+    checker_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await checker_task
 
 
 app = FastAPI(title="API Performance Monitor", lifespan=lifespan)
 
-# Plug the /monitors endpoints into the app.
+# Plug the endpoint groups into the app.
 app.include_router(monitors.router)
+app.include_router(results.router)
 
 
 @app.get("/")

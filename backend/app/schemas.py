@@ -51,3 +51,26 @@ class CheckResultRead(BaseModel):
     is_success: bool
     error_message: str | None
     checked_at: datetime
+
+
+# ---------- Statistics ----------
+
+class MonitorStats(BaseModel):
+    """Summary numbers for one monitor over a time window (e.g. last 24h)."""
+
+    monitor_id: int
+    period_hours: int
+    total_checks: int
+    successful_checks: int
+    failed_checks: int
+    # None when there are no checks yet (can't divide by zero).
+    uptime_percent: float | None
+    avg_response_time_ms: float | None
+    min_response_time_ms: float | None
+    max_response_time_ms: float | None
+    # 95% of requests were at least this fast. Shows the "slow tail"
+    # that an average hides.
+    p95_response_time_ms: float | None
+    last_checked_at: datetime | None
+    # Did the most recent check succeed? None = never checked yet.
+    last_is_success: bool | None
