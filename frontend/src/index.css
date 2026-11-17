@@ -1,0 +1,257 @@
+:root {
+  --text-primary: #1f2328;
+  --text-muted: #656d76;
+  --surface: #ffffff;
+  --background: #f6f8fa;
+  --border: #d0d7de;
+  --accent: #2a78d6;
+  --status-good: #0ca30c;
+  --status-critical: #d03b3b;
+
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text-primary);
+  background: var(--background);
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.container {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 20px 64px;
+}
+
+h1 {
+  margin: 0 0 20px;
+  font-size: 1.6rem;
+}
+
+h2 {
+  margin: 0 0 12px;
+  font-size: 1rem;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.error {
+  color: #b42318;
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+/* ---------- Cards ---------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+}
+
+/* ---------- Form ---------- */
+.form-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+label.grow {
+  flex: 1;
+  min-width: 220px;
+}
+
+input,
+select {
+  font: inherit;
+  font-size: 0.95rem;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-primary);
+  background: var(--surface);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button[type='submit'] {
+  padding: 8px 18px;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* ---------- Monitor list ---------- */
+.monitor-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.monitor-card {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  text-align: left;
+  color: inherit;
+  margin-bottom: 12px;
+}
+
+.monitor-card:hover {
+  border-color: var(--accent);
+}
+
+.monitor-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.mini-stats {
+  display: flex;
+  gap: 24px;
+  margin: 0;
+}
+
+.mini-stats dt {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.mini-stats dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Status ---------- */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-up {
+  color: var(--status-good);
+}
+
+.status-down {
+  color: var(--status-critical);
+}
+
+.status-pending {
+  color: var(--text-muted);
+}
+
+/* ---------- Detail page ---------- */
+.link-button {
+  border: none;
+  background: none;
+  color: var(--accent);
+  padding: 0;
+  margin-bottom: 16px;
+}
+
+.detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.detail-header h1 {
+  margin-bottom: 4px;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.stat-tile {
+  padding: 14px 16px;
+}
+
+.stat-value {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-tooltip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+}
+
+.results-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.results-table th,
+.results-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid #eaeef2;
+}
+
+.results-table th {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.results-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.danger-button {
+  border: 1px solid var(--status-critical);
+  background: var(--surface);
+  color: var(--status-critical);
+  border-radius: 6px;
+  padding: 8px 16px;
+}
