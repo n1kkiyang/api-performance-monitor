@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.database import engine, get_db
 from app.models import Base
+from app.routers import monitors
 
 
 @asynccontextmanager
@@ -18,6 +19,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="API Performance Monitor", lifespan=lifespan)
+
+# Plug the /monitors endpoints into the app.
+app.include_router(monitors.router)
 
 
 @app.get("/")
