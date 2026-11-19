@@ -25,6 +25,13 @@ class Settings(BaseSettings):
     # Wait this long before retrying a check that failed with a network
     # error, timeout, or 5xx, so one blip doesn't count as "Down".
     retry_delay_seconds: float = 2.0
+    # Security: refuse to monitor private/internal addresses (localhost,
+    # 192.168.x.x, ...). Set to true only to monitor something on your own
+    # machine or network. See app/services/url_safety.py.
+    allow_private_targets: bool = False
+
+    # How much detail to log: DEBUG, INFO, WARNING, ERROR.
+    log_level: str = "INFO"
 
     # Check results older than this many days are deleted automatically.
     retention_days: int = 30

@@ -8,10 +8,22 @@ from app.database import get_db
 from app.models import Monitor
 from app.schemas import MonitorCreate, MonitorRead, MonitorSummary, MonitorUpdate
 from app.services.stats import MAX_HOURS, compute_stats
+from app.services.url_safety import blocked_reason_for_url
 
 # prefix: every path below starts with /monitors.
 # tags: groups these endpoints together on the /docs page.
 router = APIRouter(prefix="/monitors", tags=["monitors"])
+
+
+def reject_private_target(url: str) -> None:
+    """Refuse URLs pointing at this machine or a private network (SSRF)."""
+    reason = blocked_reason_for_url(url)
+    if reason:
+        raise HTTPException(
+            status_code=422,
+            detail=f"This URL is not allowed: {reason}. "
+            "Set ALLOW_PRIVATE_TARGETS=true to monitor local services.",
+        )
 
 
 def get_monitor_or_404(db: Session, monitor_id: int) -> Monitor:
@@ -26,6 +38,7 @@ def get_monitor_or_404(db: Session, monitor_id: int) -> Monitor:
 def create_monitor(data: MonitorCreate, db: Session = Depends(get_db)):
     # By the time we get here, FastAPI has already validated `data`
     # against MonitorCreate. Bad input never reaches this line.
+    reject_private_target(str(data.url))
     monitor = Monitor(
         name=data.name,
         url=str(data.url),  # HttpUrl is a special type; the database wants text
@@ -76,6 +89,7 @@ def update_monitor(monitor_id: int, data: MonitorUpdate, db: Session = Depends(g
             del changes[field]
     if "url" in changes:
         changes["url"] = str(changes["url"])
+        reject_private_target(changes["url"])
     for field, value in changes.items():
         setattr(monitor, field, value)
     db.commit()

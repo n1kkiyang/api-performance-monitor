@@ -14,9 +14,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models import CheckResult
 
-# "uvicorn.error" is the logger the server already prints to your terminal
-# (despite the name, it's used for normal info messages too).
-logger = logging.getLogger("uvicorn.error")
+logger = logging.getLogger(__name__)
 
 
 def delete_old_results() -> int:

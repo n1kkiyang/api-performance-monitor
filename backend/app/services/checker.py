@@ -20,6 +20,8 @@ from sqlalchemy import select, update
 from app.config import settings
 from app.database import SessionLocal
 from app.models import CheckResult, Monitor
+from app.services.stats import LATEST_SQL
+from app.services.url_safety import BlockedTargetError, guard_request
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +75,8 @@ async def attempt(client: httpx.AsyncClient, monitor: dict) -> dict:
     start = time.perf_counter()  # a precise stopwatch
     try:
         response = await client.request(monitor["method"], monitor["url"])
+    except BlockedTargetError as exc:
+        error = str(exc)  # "Blocked: 127.0.0.1 is a private or reserved address"
     except httpx.TimeoutException:
         error = f"Timed out after {settings.request_timeout_seconds:g}s"
     except httpx.RequestError as exc:
@@ -102,6 +106,8 @@ def worth_retrying(outcome: dict) -> bool:
     in 2 seconds, so retrying it would just waste time."""
     if outcome["is_success"]:
         return False
+    if (outcome["error_message"] or "").startswith("Blocked:"):
+        return False  # blocked on purpose: retrying gives the same answer
     status = outcome["status_code"]
     return status is None or status >= 500
 
@@ -118,10 +124,39 @@ async def check_one(client: httpx.AsyncClient, monitor: dict) -> dict:
     return {"monitor_id": monitor["id"], "checked_at": checked_at, "attempts": attempts, **outcome}
 
 
+def state_of(is_success: bool | None, is_degraded: bool | None) -> str | None:
+    if is_success is None:
+        return None
+    if not is_success:
+        return "DOWN"
+    return "SLOW" if is_degraded else "UP"
+
+
+def log_status_changes(db, results: list[dict]) -> None:
+    """Write a log line only when a monitor's state CHANGES (e.g. UP -> DOWN),
+    not on every check - otherwise the log would be thousands of lines."""
+    ids = [r["monitor_id"] for r in results]
+    before = {row.monitor_id: state_of(row.is_success, row.is_degraded)
+              for row in db.execute(LATEST_SQL, {"ids": ids})}
+    names = dict(db.execute(select(Monitor.id, Monitor.name).where(Monitor.id.in_(ids))).all())
+    for r in results:
+        old, new = before.get(r["monitor_id"]), state_of(r["is_success"], r["is_degraded"])
+        if old == new or (old is None and new == "UP"):
+            continue  # unchanged, or a brand-new monitor that's simply fine
+        name = names.get(r["monitor_id"], r["monitor_id"])
+        if new == "DOWN":
+            logger.warning("Monitor %r is DOWN: %s", name, r["error_message"])
+        elif new == "SLOW":
+            logger.warning("Monitor %r is SLOW: %s ms", name, r["response_time_ms"])
+        else:
+            logger.info("Monitor %r is UP again (was %s)", name, old)
+
+
 def save_results(results: list[dict]) -> None:
     """Store the results and remember on each monitor when it was checked.
     Both happen in one transaction: either everything is saved or nothing."""
     with SessionLocal() as db:
+        log_status_changes(db, results)  # compare with the previous check first
         db.add_all(CheckResult(**r) for r in results)
         for r in results:
             db.execute(
@@ -165,6 +200,8 @@ async def run_checker() -> None:
         timeout=settings.request_timeout_seconds,
         follow_redirects=True,
         headers={"User-Agent": "api-performance-monitor/0.1"},
+        # Runs before every request AND every redirect: blocks private targets.
+        event_hooks={"request": [guard_request]},
     ) as client:
         while True:
             try:
