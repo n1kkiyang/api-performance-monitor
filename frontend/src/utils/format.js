@@ -8,11 +8,18 @@ export const formatPercent = (value) => (value == null ? '—' : `${value.toFixe
 export const formatTime = (iso) =>
   new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
-// Short time for chart axes: "14:30" for one day or less, "Nov 18" for longer.
-export const formatAxisTime = (ms, rangeHours) =>
-  rangeHours <= 24
-    ? new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric' })
+// Short time for chart axes:
+//   up to 1 day  -> "14:30"
+//   up to 7 days -> "Nov 18 14:00" (date alone would repeat: 2+ ticks per day)
+//   longer       -> "Nov 18"
+export const formatAxisTime = (ms, rangeHours) => {
+  const date = new Date(ms)
+  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const day = date.toLocaleDateString([], { month: 'short', day: 'numeric' })
+  if (rangeHours <= 24) return time
+  if (rangeHours <= 168) return `${day} ${time}`
+  return day
+}
 
 // "Nov 18, 14:30" - used in tooltips.
 export const formatDateTime = (ms) =>
