@@ -13,7 +13,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import select, update
 
 from app.config import settings
 from app.database import SessionLocal
@@ -26,17 +26,13 @@ def find_due_monitors() -> list[dict]:
     """Return the active monitors that need checking right now."""
     now = datetime.now(timezone.utc)
     with SessionLocal() as db:
-        # For each active monitor, also fetch the time of its latest check.
-        # outerjoin keeps monitors that have never been checked (last = None).
-        rows = db.execute(
-            select(Monitor, func.max(CheckResult.checked_at))
-            .outerjoin(CheckResult)
-            .where(Monitor.is_active)
-            .group_by(Monitor.id)
-        ).all()
+        # Only reads the small monitors table: each monitor remembers
+        # when it was last checked (last_checked_at).
+        monitors = db.scalars(select(Monitor).where(Monitor.is_active)).all()
 
     due = []
-    for monitor, last_checked in rows:
+    for monitor in monitors:
+        last_checked = monitor.last_checked_at
         if last_checked is None or now - last_checked >= timedelta(
             seconds=monitor.interval_seconds
         ):
@@ -82,8 +78,16 @@ async def check_one(client: httpx.AsyncClient, monitor: dict) -> dict:
 
 
 def save_results(results: list[dict]) -> None:
+    """Store the results and remember on each monitor when it was checked.
+    Both happen in one transaction: either everything is saved or nothing."""
     with SessionLocal() as db:
         db.add_all(CheckResult(**r) for r in results)
+        for r in results:
+            db.execute(
+                update(Monitor)
+                .where(Monitor.id == r["monitor_id"])
+                .values(last_checked_at=r["checked_at"])
+            )
         db.commit()
 
 

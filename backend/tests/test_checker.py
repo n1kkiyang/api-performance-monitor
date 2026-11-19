@@ -5,12 +5,13 @@ returns (a 200, a 500, a timeout...), so tests are fast and reliable.
 """
 
 import asyncio
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import httpx
 
 from app.services.checker import check_one, find_due_monitors, save_results
-from tests.conftest import add_result, make_monitor
+from app.models import Monitor
+from tests.conftest import make_monitor
 
 MONITOR = {"id": 1, "url": "https://example.com/", "method": "GET"}
 
@@ -82,16 +83,21 @@ def test_check_uses_the_monitor_method():
 
 
 def test_find_due_monitors(db):
+    now = datetime.now(timezone.utc)
     never = make_monitor(db, name="never checked")
-    recent = make_monitor(db, name="checked recently", interval_seconds=60)
-    stale = make_monitor(db, name="checked long ago", interval_seconds=60)
+    recent = make_monitor(
+        db, name="checked recently", interval_seconds=60,
+        last_checked_at=now - timedelta(seconds=10),
+    )
+    stale = make_monitor(
+        db, name="checked long ago", interval_seconds=60,
+        last_checked_at=now - timedelta(seconds=120),
+    )
     paused = make_monitor(db, name="paused", is_active=False)
-
-    add_result(db, recent.id, ago=timedelta(seconds=10))
-    add_result(db, stale.id, ago=timedelta(seconds=120))
 
     due_ids = {m["id"] for m in find_due_monitors()}
     assert due_ids == {never.id, stale.id}
+    assert recent.id not in due_ids
     assert paused.id not in due_ids
 
 
@@ -104,3 +110,17 @@ def test_save_results(client, db):
     saved = client.get(f"/api/monitors/{monitor.id}/results").json()
     assert len(saved) == 1
     assert saved[0]["status_code"] == 200
+
+
+def test_save_results_updates_last_checked_at(db):
+    monitor = make_monitor(db)
+    assert monitor.last_checked_at is None
+
+    result = run_check(lambda request: httpx.Response(200))
+    result["monitor_id"] = monitor.id
+    save_results([result])
+
+    db.expire_all()  # forget cached values, re-read from the database
+    assert db.get(Monitor, monitor.id).last_checked_at == result["checked_at"]
+    # ...so it's no longer due
+    assert monitor.id not in {m["id"] for m in find_due_monitors()}

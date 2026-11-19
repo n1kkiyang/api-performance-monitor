@@ -46,3 +46,7 @@ export const deleteMonitor = (id) => request(`/monitors/${id}`, { method: 'DELET
 export const getResults = (id, limit = 50) => request(`/monitors/${id}/results?limit=${limit}`)
 
 export const getStats = (id, hours = 24) => request(`/monitors/${id}/stats?hours=${hours}`)
+
+// Chart data: checks summarized into equal time slots over the last `hours`.
+export const getTimeseries = (id, hours = 24) =>
+  request(`/monitors/${id}/timeseries?hours=${hours}`)

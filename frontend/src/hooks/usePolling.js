@@ -1,18 +1,14 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 
 // Run `callback` right away, then again every `intervalMs` milliseconds.
 // Stops automatically when the component disappears from the page.
+//
+// Wrap `callback` in useCallback: whenever it changes (e.g. the user picks
+// a different time range), it runs immediately and the timer restarts.
 export function usePolling(callback, intervalMs) {
-  // Keep the latest callback in a ref so the timer always calls the
-  // newest version without having to restart.
-  const savedCallback = useRef(callback)
   useEffect(() => {
-    savedCallback.current = callback
-  })
-
-  useEffect(() => {
-    savedCallback.current()
-    const id = setInterval(() => savedCallback.current(), intervalMs)
+    callback()
+    const id = setInterval(callback, intervalMs)
     return () => clearInterval(id) // cleanup: stop the timer
-  }, [intervalMs])
+  }, [callback, intervalMs])
 }

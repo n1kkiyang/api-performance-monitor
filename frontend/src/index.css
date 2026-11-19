@@ -281,3 +281,79 @@ button:disabled {
   padding: 10px 14px;
   color: var(--text-muted);
 }
+
+/* ---------- Time range picker ---------- */
+.range-picker {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.range-picker button {
+  border: none;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  padding: 6px 14px;
+  color: var(--text-primary);
+}
+
+.range-picker button:last-child {
+  border-right: none;
+}
+
+.range-picker button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ---------- Uptime strip ---------- */
+.uptime {
+  margin-top: 12px;
+}
+
+.uptime-strip {
+  display: flex;
+  gap: 2px;
+  height: 24px;
+}
+
+.uptime-strip .uptime-slot {
+  flex: 1;
+  height: 100%;
+  border-radius: 2px;
+}
+
+.uptime-slot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.slot-ok {
+  background: var(--status-good);
+}
+
+.slot-fail {
+  background: var(--status-critical);
+}
+
+.slot-empty {
+  background: #e8e8e6;
+}
+
+.uptime-legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 6px;
+  font-size: 0.8rem;
+}
+
+.uptime-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

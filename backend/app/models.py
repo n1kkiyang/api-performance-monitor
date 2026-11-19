@@ -39,6 +39,9 @@ class Monitor(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    # When the checker last checked this monitor (None = never).
+    # Kept here so finding "due" monitors doesn't scan all results.
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     # One monitor -> many results. Deleting a monitor deletes its results too.
     results: Mapped[list["CheckResult"]] = relationship(
@@ -70,4 +73,8 @@ class CheckResult(Base):
 
     # An index is like a book's index: it makes "results for monitor X,
     # newest first" fast even when the table has millions of rows.
-    __table_args__ = (Index("ix_check_results_monitor_time", "monitor_id", "checked_at"),)
+    # The second one speeds up "all results older than X" (cleanup).
+    __table_args__ = (
+        Index("ix_check_results_monitor_time", "monitor_id", "checked_at"),
+        Index("ix_check_results_checked_at", "checked_at"),
+    )

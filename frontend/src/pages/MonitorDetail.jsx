@@ -4,14 +4,25 @@ import {
   getMonitor,
   getResults,
   getStats,
+  getTimeseries,
   updateMonitor,
 } from '../api/client.js'
 import LatencyChart from '../components/LatencyChart.jsx'
 import MonitorForm from '../components/MonitorForm.jsx'
 import ResultsTable from '../components/ResultsTable.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
+import UptimeStrip from '../components/UptimeStrip.jsx'
 import { usePolling } from '../hooks/usePolling.js'
-import { formatMs, formatPercent } from '../utils/format.js'
+import { formatDuration, formatMs, formatPercent } from '../utils/format.js'
+
+// The time ranges the user can pick (30 days = how long data is kept).
+const RANGES = [
+  { label: '1h', hours: 1 },
+  { label: '6h', hours: 6 },
+  { label: '24h', hours: 24 },
+  { label: '7d', hours: 168 },
+  { label: '30d', hours: 720 },
+]
 
 function StatTile({ label, value }) {
   return (
@@ -25,26 +36,33 @@ function StatTile({ label, value }) {
 function MonitorDetail({ monitorId, onBack }) {
   const [monitor, setMonitor] = useState(null)
   const [stats, setStats] = useState(null)
+  const [series, setSeries] = useState(null)
   const [results, setResults] = useState([])
   const [error, setError] = useState(null)
   const [editing, setEditing] = useState(false)
+  const [rangeHours, setRangeHours] = useState(24)
+  const rangeLabel = RANGES.find((r) => r.hours === rangeHours).label
 
+  // Changes whenever monitorId or rangeHours changes, which makes
+  // usePolling reload right away with the new range.
   const load = useCallback(async () => {
     try {
-      // Run the three requests at the same time, wait for all of them.
-      const [newMonitor, newStats, newResults] = await Promise.all([
+      // Run the four requests at the same time, wait for all of them.
+      const [newMonitor, newStats, newSeries, newResults] = await Promise.all([
         getMonitor(monitorId),
-        getStats(monitorId),
-        getResults(monitorId, 100),
+        getStats(monitorId, rangeHours),
+        getTimeseries(monitorId, rangeHours),
+        getResults(monitorId, 20),
       ])
       setMonitor(newMonitor)
       setStats(newStats)
+      setSeries(newSeries)
       setResults(newResults)
       setError(null)
     } catch (err) {
       setError(err.message)
     }
-  }, [monitorId])
+  }, [monitorId, rangeHours])
 
   // Reload everything every 10 seconds.
   usePolling(load, 10000)
@@ -83,7 +101,7 @@ function MonitorDetail({ monitorId, onBack }) {
       {error && <p className="error">{error}</p>}
       {!monitor && !error && <p className="muted">Loading…</p>}
 
-      {monitor && stats && (
+      {monitor && stats && series && (
         <>
           <div className="detail-header">
             <div>
@@ -122,24 +140,44 @@ function MonitorDetail({ monitorId, onBack }) {
             </p>
           )}
 
+          {/* aria-pressed tells screen readers which range is selected */}
+          <div className="range-picker" role="group" aria-label="Time range">
+            {RANGES.map((r) => (
+              <button
+                key={r.hours}
+                aria-pressed={r.hours === rangeHours}
+                onClick={() => setRangeHours(r.hours)}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+
           <div className="stat-grid">
-            <StatTile label="Uptime (24h)" value={formatPercent(stats.uptime_percent)} />
+            <StatTile
+              label={`Uptime (${rangeLabel})`}
+              value={formatPercent(stats.uptime_percent)}
+            />
             <StatTile label="Avg response" value={formatMs(stats.avg_response_time_ms)} />
             <StatTile label="p95 response" value={formatMs(stats.p95_response_time_ms)} />
             <StatTile
-              label="Checks (24h)"
+              label={`Checks (${rangeLabel})`}
               value={`${stats.total_checks} · ${stats.failed_checks} failed`}
             />
           </div>
 
           <section className="card">
-            <h2>Response time — last {results.length} checks</h2>
-            <LatencyChart results={results} />
+            <h2>
+              Response time — average per {formatDuration(series.bucket_seconds)}, last{' '}
+              {rangeLabel}
+            </h2>
+            <LatencyChart series={series} rangeHours={rangeHours} />
+            <UptimeStrip series={series} />
           </section>
 
           <section className="card">
             <h2>Recent checks</h2>
-            <ResultsTable results={results.slice(0, 20)} />
+            <ResultsTable results={results} />
           </section>
 
           <button className="danger-button" onClick={handleDelete}>

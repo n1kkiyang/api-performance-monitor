@@ -46,6 +46,7 @@ class MonitorRead(BaseModel):
     interval_seconds: int
     is_active: bool
     created_at: datetime
+    last_checked_at: datetime | None
 
 
 # ---------- Check results ----------
@@ -85,3 +86,23 @@ class MonitorStats(BaseModel):
     last_checked_at: datetime | None
     # Did the most recent check succeed? None = never checked yet.
     last_is_success: bool | None
+
+
+# ---------- Time series (for charts) ----------
+
+class TimeBucket(BaseModel):
+    """All checks that happened in one time slot, e.g. 10:15-10:30."""
+
+    bucket_start: datetime
+    checks: int  # 0 = no data in this slot (e.g. the server was off)
+    failures: int
+    avg_response_time_ms: float | None
+    p95_response_time_ms: float | None
+    max_response_time_ms: float | None
+
+
+class TimeSeries(BaseModel):
+    monitor_id: int
+    period_hours: int
+    bucket_seconds: int  # how long each slot is
+    buckets: list[TimeBucket]  # oldest first, no slots skipped
