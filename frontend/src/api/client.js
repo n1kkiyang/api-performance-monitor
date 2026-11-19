@@ -36,6 +36,10 @@ export const getMonitor = (id) => request(`/monitors/${id}`)
 export const createMonitor = (data) =>
   request('/monitors', { method: 'POST', body: JSON.stringify(data) })
 
+// Send only the fields you want to change, e.g. { is_active: false }.
+export const updateMonitor = (id, changes) =>
+  request(`/monitors/${id}`, { method: 'PATCH', body: JSON.stringify(changes) })
+
 export const deleteMonitor = (id) => request(`/monitors/${id}`, { method: 'DELETE' })
 
 // ---------- Results & stats ----------

@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.auth import basic_auth_middleware
 from app.config import settings
-from app.database import engine, get_db
-from app.models import Base
+from app.database import get_db
+from app.migrate import run_migrations
 from app.routers import monitors, results
 from app.services.checker import run_checker
 from app.services.cleanup import run_cleanup
@@ -18,8 +18,8 @@ from app.services.cleanup import run_cleanup
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # --- Startup ---
-    # Create any tables that don't exist yet (never changes existing ones).
-    Base.metadata.create_all(bind=engine)
+    # Apply any database migrations that haven't run yet.
+    run_migrations()
     # Start the background loops; the server keeps going while they run.
     tasks = [
         asyncio.create_task(run_checker()),  # pings monitors

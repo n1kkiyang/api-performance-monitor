@@ -12,3 +12,6 @@ dist/
 
 # macOS
 .DS_Store
+
+# Test tool caches
+.pytest_cache/

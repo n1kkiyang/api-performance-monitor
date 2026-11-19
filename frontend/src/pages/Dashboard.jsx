@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
-import { getMonitors, getStats } from '../api/client.js'
-import AddMonitorForm from '../components/AddMonitorForm.jsx'
+import { createMonitor, getMonitors, getStats } from '../api/client.js'
+import MonitorForm from '../components/MonitorForm.jsx'
 import MonitorList from '../components/MonitorList.jsx'
 import { usePolling } from '../hooks/usePolling.js'
 
@@ -26,7 +26,15 @@ function Dashboard({ onSelect }) {
   return (
     <>
       <h1>API Performance Monitor</h1>
-      <AddMonitorForm onCreated={load} />
+      <MonitorForm
+        title="Add a monitor"
+        submitLabel="Add"
+        resetOnSave
+        onSubmit={async (data) => {
+          await createMonitor(data)
+          await load() // refresh the list so the new monitor appears
+        }}
+      />
 
       {error && <p className="error">Could not load monitors: {error}. Is the backend running?</p>}
       {items === null && !error && <p className="muted">Loading monitors…</p>}

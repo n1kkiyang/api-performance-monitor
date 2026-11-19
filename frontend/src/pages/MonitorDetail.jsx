@@ -1,6 +1,13 @@
-import { useState } from 'react'
-import { deleteMonitor, getMonitor, getResults, getStats } from '../api/client.js'
+import { useCallback, useState } from 'react'
+import {
+  deleteMonitor,
+  getMonitor,
+  getResults,
+  getStats,
+  updateMonitor,
+} from '../api/client.js'
 import LatencyChart from '../components/LatencyChart.jsx'
+import MonitorForm from '../components/MonitorForm.jsx'
 import ResultsTable from '../components/ResultsTable.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { usePolling } from '../hooks/usePolling.js'
@@ -20,9 +27,9 @@ function MonitorDetail({ monitorId, onBack }) {
   const [stats, setStats] = useState(null)
   const [results, setResults] = useState([])
   const [error, setError] = useState(null)
+  const [editing, setEditing] = useState(false)
 
-  // Reload everything every 10 seconds.
-  usePolling(async () => {
+  const load = useCallback(async () => {
     try {
       // Run the three requests at the same time, wait for all of them.
       const [newMonitor, newStats, newResults] = await Promise.all([
@@ -37,7 +44,25 @@ function MonitorDetail({ monitorId, onBack }) {
     } catch (err) {
       setError(err.message)
     }
-  }, 10000)
+  }, [monitorId])
+
+  // Reload everything every 10 seconds.
+  usePolling(load, 10000)
+
+  async function handleTogglePause() {
+    try {
+      await updateMonitor(monitorId, { is_active: !monitor.is_active })
+      await load()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  async function handleSave(changes) {
+    await updateMonitor(monitorId, changes) // errors are shown inside the form
+    setEditing(false)
+    await load()
+  }
 
   async function handleDelete() {
     if (!window.confirm(`Delete "${monitor.name}" and all its results?`)) return
@@ -67,8 +92,35 @@ function MonitorDetail({ monitorId, onBack }) {
                 {monitor.method} {monitor.url} · every {monitor.interval_seconds}s
               </div>
             </div>
-            <StatusBadge isSuccess={stats.last_is_success} />
+            <div className="header-actions">
+              <StatusBadge isSuccess={stats.last_is_success} paused={!monitor.is_active} />
+              <button className="secondary-button" onClick={handleTogglePause}>
+                {monitor.is_active ? 'Pause' : 'Resume'}
+              </button>
+              {!editing && (
+                <button className="secondary-button" onClick={() => setEditing(true)}>
+                  Edit
+                </button>
+              )}
+            </div>
           </div>
+
+          {editing && (
+            <MonitorForm
+              title="Edit monitor"
+              submitLabel="Save"
+              initial={monitor}
+              onSubmit={handleSave}
+              onCancel={() => setEditing(false)}
+            />
+          )}
+
+          {!monitor.is_active && (
+            <p className="notice">
+              This monitor is paused. No new checks run until you resume it; its history is
+              kept.
+            </p>
+          )}
 
           <div className="stat-grid">
             <StatTile label="Uptime (24h)" value={formatPercent(stats.uptime_percent)} />

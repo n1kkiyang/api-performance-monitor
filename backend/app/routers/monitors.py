@@ -1,4 +1,4 @@
-"""Endpoints for managing monitors: create, list, get one, delete."""
+"""Endpoints for managing monitors: create, list, get one, update, delete."""
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Monitor
-from app.schemas import MonitorCreate, MonitorRead
+from app.schemas import MonitorCreate, MonitorRead, MonitorUpdate
 
 # prefix: every path below starts with /monitors.
 # tags: groups these endpoints together on the /docs page.
@@ -45,6 +45,22 @@ def list_monitors(db: Session = Depends(get_db)):
 @router.get("/{monitor_id}", response_model=MonitorRead)
 def get_monitor(monitor_id: int, db: Session = Depends(get_db)):
     return get_monitor_or_404(db, monitor_id)
+
+
+@router.patch("/{monitor_id}", response_model=MonitorRead)
+def update_monitor(monitor_id: int, data: MonitorUpdate, db: Session = Depends(get_db)):
+    """Change some fields of a monitor. Its check history is kept."""
+    monitor = get_monitor_or_404(db, monitor_id)
+    # exclude_unset: only fields the client actually sent.
+    # exclude_none: "name": null is ignored (no field here may be empty).
+    changes = data.model_dump(exclude_unset=True, exclude_none=True)
+    if "url" in changes:
+        changes["url"] = str(changes["url"])
+    for field, value in changes.items():
+        setattr(monitor, field, value)
+    db.commit()
+    db.refresh(monitor)
+    return monitor
 
 
 @router.delete("/{monitor_id}", status_code=status.HTTP_204_NO_CONTENT)

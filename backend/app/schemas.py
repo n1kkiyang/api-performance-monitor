@@ -22,6 +22,17 @@ class MonitorCreate(BaseModel):
     interval_seconds: int = Field(default=60, ge=10, le=3600)  # 10s to 1h
 
 
+class MonitorUpdate(BaseModel):
+    """What the user sends to change a monitor. Every field is optional:
+    only the fields included in the request are changed."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    url: HttpUrl | None = None
+    method: Literal["GET", "HEAD"] | None = None
+    interval_seconds: int | None = Field(default=None, ge=10, le=3600)
+    is_active: bool | None = None  # false = paused, true = running
+
+
 class MonitorRead(BaseModel):
     """What the API sends back about a monitor."""
 

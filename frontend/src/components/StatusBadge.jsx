@@ -1,13 +1,14 @@
-// Shows Up / Down / Pending. Color is never the only signal:
+// Shows Up / Down / Pending / Paused. Color is never the only signal:
 // each state also has its own symbol and word.
 const STATES = {
   up: { icon: '●', label: 'Up', className: 'status-up' },
   down: { icon: '✕', label: 'Down', className: 'status-down' },
   pending: { icon: '○', label: 'Pending', className: 'status-pending' },
+  paused: { icon: '❚❚', label: 'Paused', className: 'status-pending' },
 }
 
-function StatusBadge({ isSuccess }) {
-  const key = isSuccess == null ? 'pending' : isSuccess ? 'up' : 'down'
+function StatusBadge({ isSuccess, paused = false }) {
+  const key = paused ? 'paused' : isSuccess == null ? 'pending' : isSuccess ? 'up' : 'down'
   const { icon, label, className } = STATES[key]
   return (
     <span className="status-badge">
