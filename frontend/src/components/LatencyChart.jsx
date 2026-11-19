@@ -90,7 +90,7 @@ function LatencyChart({ series, rangeHours }) {
           tick={{ fill: AXIS_TEXT, fontSize: 12 }}
           tickLine={false}
           axisLine={{ stroke: GRID_COLOR }}
-          minTickGap={40}
+          minTickGap={60} // longer labels on multi-day ranges need more room
         />
         <YAxis
           tickFormatter={(v) => `${v} ms`}
