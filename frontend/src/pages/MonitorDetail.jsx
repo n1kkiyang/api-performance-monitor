@@ -24,11 +24,12 @@ const RANGES = [
   { label: '30d', hours: 720 },
 ]
 
-function StatTile({ label, value }) {
+function StatTile({ label, value, detail }) {
   return (
     <div className="card stat-tile">
       <div className="muted">{label}</div>
       <div className="stat-value">{value}</div>
+      {detail && <div className="muted">{detail}</div>}
     </div>
   )
 }
@@ -108,10 +109,18 @@ function MonitorDetail({ monitorId, onBack }) {
               <h1>{monitor.name}</h1>
               <div className="muted">
                 {monitor.method} {monitor.url} · every {monitor.interval_seconds}s
+                {monitor.expected_status_code != null &&
+                  ` · expects ${monitor.expected_status_code}`}
+                {monitor.degraded_threshold_ms != null &&
+                  ` · slow above ${monitor.degraded_threshold_ms} ms`}
               </div>
             </div>
             <div className="header-actions">
-              <StatusBadge isSuccess={stats.last_is_success} paused={!monitor.is_active} />
+              <StatusBadge
+                isSuccess={stats.last_is_success}
+                isDegraded={stats.last_is_degraded}
+                paused={!monitor.is_active}
+              />
               <button className="secondary-button" onClick={handleTogglePause}>
                 {monitor.is_active ? 'Pause' : 'Resume'}
               </button>
@@ -162,7 +171,10 @@ function MonitorDetail({ monitorId, onBack }) {
             <StatTile label="p95 response" value={formatMs(stats.p95_response_time_ms)} />
             <StatTile
               label={`Checks (${rangeLabel})`}
-              value={`${stats.total_checks} · ${stats.failed_checks} failed`}
+              value={stats.total_checks}
+              detail={`${stats.failed_checks} failed${
+                stats.degraded_checks ? ` · ${stats.degraded_checks} slow` : ''
+              }`}
             />
           </div>
 

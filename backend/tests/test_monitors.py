@@ -121,3 +121,45 @@ def test_update_ignores_null_values(client, db):
 
 def test_update_missing_monitor_returns_404(client):
     assert client.patch("/api/monitors/9999", json={"name": "x"}).status_code == 404
+
+
+# ---------- Success rules on create/update ----------
+
+
+def test_create_with_success_rules(client):
+    body = client.post(
+        "/api/monitors",
+        json={
+            "name": "x",
+            "url": "https://example.com",
+            "expected_status_code": 204,
+            "degraded_threshold_ms": 800,
+        },
+    ).json()
+    assert body["expected_status_code"] == 204
+    assert body["degraded_threshold_ms"] == 800
+
+
+def test_success_rules_default_to_none(client):
+    body = client.post("/api/monitors", json={"name": "x", "url": "https://example.com"}).json()
+    assert body["expected_status_code"] is None
+    assert body["degraded_threshold_ms"] is None
+
+
+def test_success_rules_are_validated(client):
+    for rules in ({"expected_status_code": 99}, {"expected_status_code": 600},
+                  {"degraded_threshold_ms": 0}, {"degraded_threshold_ms": 60001}):
+        data = {"name": "x", "url": "https://example.com", **rules}
+        assert client.post("/api/monitors", json=data).status_code == 422, rules
+
+
+def test_update_can_set_and_clear_success_rules(client, db):
+    monitor = make_monitor(db)
+    url = f"/api/monitors/{monitor.id}"
+    body = client.patch(url, json={"expected_status_code": 204, "degraded_threshold_ms": 500}).json()
+    assert (body["expected_status_code"], body["degraded_threshold_ms"]) == (204, 500)
+
+    # Sending null clears a rule; leaving a field out keeps it.
+    body = client.patch(url, json={"expected_status_code": None}).json()
+    assert body["expected_status_code"] is None
+    assert body["degraded_threshold_ms"] == 500

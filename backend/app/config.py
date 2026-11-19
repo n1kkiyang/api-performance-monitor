@@ -19,6 +19,12 @@ class Settings(BaseSettings):
     checker_tick_seconds: int = 5
     # Give up on a request that takes longer than this.
     request_timeout_seconds: float = 10.0
+    # At most this many checks run at the same time (protects your network
+    # and computer if you add many monitors).
+    max_concurrent_checks: int = 20
+    # Wait this long before retrying a check that failed with a network
+    # error, timeout, or 5xx, so one blip doesn't count as "Down".
+    retry_delay_seconds: float = 2.0
 
     # Check results older than this many days are deleted automatically.
     retention_days: int = 30

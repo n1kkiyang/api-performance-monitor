@@ -12,6 +12,7 @@ function ResultsTable({ results }) {
           <th>Status</th>
           <th>HTTP</th>
           <th className="num">Response time</th>
+          <th className="num">Tries</th>
           <th>Error</th>
         </tr>
       </thead>
@@ -20,10 +21,12 @@ function ResultsTable({ results }) {
           <tr key={r.id}>
             <td>{formatTime(r.checked_at)}</td>
             <td>
-              <StatusBadge isSuccess={r.is_success} />
+              <StatusBadge isSuccess={r.is_success} isDegraded={r.is_degraded} />
             </td>
             <td>{r.status_code ?? '—'}</td>
             <td className="num">{formatMs(r.response_time_ms)}</td>
+            {/* 2 tries = the first attempt failed and it was retried */}
+            <td className="num">{r.attempts}</td>
             <td className="muted">{r.error_message ?? ''}</td>
           </tr>
         ))}

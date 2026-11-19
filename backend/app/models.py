@@ -15,6 +15,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    false,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -35,6 +36,12 @@ class Monitor(Base):
     method: Mapped[str] = mapped_column(String(10), default="GET")
     interval_seconds: Mapped[int] = mapped_column(Integer, default=60)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Success rules (both optional):
+    #   expected_status_code  - only this status counts as success (e.g. 204);
+    #                           None = any status below 400 is fine
+    #   degraded_threshold_ms - a successful check slower than this is "degraded"
+    expected_status_code: Mapped[int | None] = mapped_column(Integer)
+    degraded_threshold_ms: Mapped[int | None] = mapped_column(Integer)
     # server_default: PostgreSQL itself fills in the current time.
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -64,6 +71,10 @@ class CheckResult(Base):
     status_code: Mapped[int | None] = mapped_column(Integer)
     response_time_ms: Mapped[float | None] = mapped_column(Float)
     is_success: Mapped[bool] = mapped_column(Boolean)
+    # Successful but slower than the monitor's degraded_threshold_ms.
+    is_degraded: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # 1 = worked (or failed) on the first try, 2 = needed a retry.
+    attempts: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     error_message: Mapped[str | None] = mapped_column(Text)
     checked_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

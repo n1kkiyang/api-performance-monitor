@@ -163,3 +163,42 @@ def test_timeseries_validation(client, db):
     assert client.get(f"/api/monitors/{monitor.id}/timeseries?hours=0").status_code == 422
     assert client.get(f"/api/monitors/{monitor.id}/timeseries?hours=721").status_code == 422
     assert client.get("/api/monitors/9999/timeseries").status_code == 404
+
+
+# ---------- Degraded (slow) checks in stats and timeseries ----------
+
+
+def test_stats_count_degraded_checks(client, db):
+    monitor = make_monitor(db)
+    add_result(db, monitor.id, ago=timedelta(minutes=3))
+    add_result(db, monitor.id, degraded=True, ms=900, ago=timedelta(minutes=2))
+    add_result(db, monitor.id, ok=False, status=500, ago=timedelta(minutes=1))
+    add_result(db, monitor.id, degraded=True, ms=950)
+
+    stats = client.get(f"/api/monitors/{monitor.id}/stats").json()
+    assert stats["degraded_checks"] == 2
+    # Slow but working still counts as "up" for uptime.
+    assert stats["successful_checks"] == 3
+    assert stats["uptime_percent"] == 75.0
+    assert stats["last_is_success"] is True
+    assert stats["last_is_degraded"] is True
+
+
+def test_stats_last_is_degraded_none_without_checks(client, db):
+    monitor = make_monitor(db)
+    assert client.get(f"/api/monitors/{monitor.id}/stats").json()["last_is_degraded"] is None
+
+
+def test_timeseries_counts_degraded(client, db):
+    monitor = make_monitor(db)
+    add_result(db, monitor.id, degraded=True, ago=timedelta(hours=2))
+    buckets = client.get(f"/api/monitors/{monitor.id}/timeseries").json()["buckets"]
+    assert sum(b["degraded"] for b in buckets) == 1
+
+
+def test_results_include_degraded_and_attempts(client, db):
+    monitor = make_monitor(db)
+    add_result(db, monitor.id, degraded=True)
+    (result,) = client.get(f"/api/monitors/{monitor.id}/results").json()
+    assert result["is_degraded"] is True
+    assert result["attempts"] == 1

@@ -30,6 +30,8 @@ def create_monitor(data: MonitorCreate, db: Session = Depends(get_db)):
         url=str(data.url),  # HttpUrl is a special type; the database wants text
         method=data.method,
         interval_seconds=data.interval_seconds,
+        expected_status_code=data.expected_status_code,
+        degraded_threshold_ms=data.degraded_threshold_ms,
     )
     db.add(monitor)      # stage the new row
     db.commit()          # actually save it to PostgreSQL
@@ -51,9 +53,12 @@ def get_monitor(monitor_id: int, db: Session = Depends(get_db)):
 def update_monitor(monitor_id: int, data: MonitorUpdate, db: Session = Depends(get_db)):
     """Change some fields of a monitor. Its check history is kept."""
     monitor = get_monitor_or_404(db, monitor_id)
-    # exclude_unset: only fields the client actually sent.
-    # exclude_none: "name": null is ignored (no field here may be empty).
-    changes = data.model_dump(exclude_unset=True, exclude_none=True)
+    changes = data.model_dump(exclude_unset=True)  # only fields the client sent
+    # "null" means "clear this rule" for the optional rules, but these
+    # fields can never be empty, so a null for them is simply ignored.
+    for field in ("name", "url", "method", "interval_seconds", "is_active"):
+        if changes.get(field, ...) is None:
+            del changes[field]
     if "url" in changes:
         changes["url"] = str(changes["url"])
     for field, value in changes.items():

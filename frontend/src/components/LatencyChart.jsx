@@ -25,6 +25,7 @@ function toChartPoints(series) {
     max: b.max_response_time_ms,
     checks: b.checks,
     failures: b.failures,
+    degraded: b.degraded,
     // A value with no neighbor on either side can't form a line segment,
     // so it needs a dot or it would be invisible.
     isolated: hasValue(b) && !hasValue(all[i - 1]) && !hasValue(all[i + 1]),
@@ -61,6 +62,7 @@ function ChartTooltip({ active, payload, bucketSeconds }) {
           </div>
           <div className="muted">
             {p.checks} checks{p.failures ? ` · ${p.failures} failed` : ''}
+            {p.degraded ? ` · ${p.degraded} slow` : ''}
           </div>
         </>
       )}

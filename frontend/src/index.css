@@ -357,3 +357,30 @@ button:disabled {
   align-items: center;
   gap: 6px;
 }
+
+/* ---------- Slow (degraded) state ---------- */
+:root {
+  --status-warning: #fab219;
+}
+
+.status-degraded {
+  color: var(--status-warning);
+}
+
+.slot-slow {
+  background: var(--status-warning);
+}
+
+.rules-toggle {
+  margin: 12px 0 0;
+  font-size: 0.85rem;
+}
+
+.rules-help {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.number-input {
+  width: 180px;
+}

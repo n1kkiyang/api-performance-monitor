@@ -10,7 +10,11 @@ function MonitorList({ items, onSelect }) {
           {/* A <button> (not a <div>) so it works with keyboard and screen readers. */}
           <button className="card monitor-card" onClick={() => onSelect(monitor.id)}>
             <div className="monitor-main">
-              <StatusBadge isSuccess={stats.last_is_success} paused={!monitor.is_active} />
+              <StatusBadge
+                isSuccess={stats.last_is_success}
+                isDegraded={stats.last_is_degraded}
+                paused={!monitor.is_active}
+              />
               <div>
                 <strong>{monitor.name}</strong>
                 <div className="muted">{monitor.url}</div>

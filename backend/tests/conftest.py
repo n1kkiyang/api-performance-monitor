@@ -40,10 +40,12 @@ def fresh_schema():
 
 @pytest.fixture(autouse=True)
 def clean_tables(monkeypatch):
-    """Before EVERY test: empty all tables, and turn the login off."""
+    """Before EVERY test: empty all tables, turn the login off, and don't
+    wait before retries (tests should be fast)."""
     with engine.begin() as conn:
         conn.execute(text("TRUNCATE check_results, monitors RESTART IDENTITY CASCADE"))
     monkeypatch.setattr(settings, "dashboard_password", None)
+    monkeypatch.setattr(settings, "retry_delay_seconds", 0)
 
 
 @pytest.fixture
@@ -71,12 +73,15 @@ def make_monitor(db, **overrides) -> Monitor:
     return monitor
 
 
-def add_result(db, monitor_id, *, ok=True, ms=100.0, status=200, ago=timedelta(0)) -> CheckResult:
+def add_result(
+    db, monitor_id, *, ok=True, ms=100.0, status=200, ago=timedelta(0), degraded=False
+) -> CheckResult:
     result = CheckResult(
         monitor_id=monitor_id,
         status_code=status,
         response_time_ms=ms,
         is_success=ok,
+        is_degraded=degraded,
         error_message=None if ok else f"HTTP {status}",
         checked_at=datetime.now(timezone.utc) - ago,
     )

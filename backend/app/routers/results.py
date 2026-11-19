@@ -73,6 +73,7 @@ def get_stats(
         select(
             func.count().label("total"),
             func.count().filter(CheckResult.is_success).label("ok"),
+            func.count().filter(CheckResult.is_degraded).label("degraded"),
             func.avg(CheckResult.response_time_ms).label("avg"),
             func.min(CheckResult.response_time_ms).label("min"),
             func.max(CheckResult.response_time_ms).label("max"),
@@ -87,12 +88,12 @@ def get_stats(
     ).one()
 
     # Current status = the latest check ever (not limited to the time window).
-    last_is_success = db.scalar(
-        select(CheckResult.is_success)
+    latest = db.execute(
+        select(CheckResult.is_success, CheckResult.is_degraded)
         .where(CheckResult.monitor_id == monitor_id)
         .order_by(CheckResult.checked_at.desc())
         .limit(1)
-    )
+    ).first()
 
     return MonitorStats(
         monitor_id=monitor_id,
@@ -100,13 +101,15 @@ def get_stats(
         total_checks=row.total,
         successful_checks=row.ok,
         failed_checks=row.total - row.ok,
+        degraded_checks=row.degraded,
         uptime_percent=_round(row.ok / row.total * 100) if row.total else None,
         avg_response_time_ms=_round(row.avg),
         min_response_time_ms=_round(row.min),
         max_response_time_ms=_round(row.max),
         p95_response_time_ms=_round(row.p95),
         last_checked_at=row.last,
-        last_is_success=last_is_success,
+        last_is_success=latest.is_success if latest else None,
+        last_is_degraded=latest.is_degraded if latest else None,
     )
 
 
@@ -128,6 +131,7 @@ TIMESERIES_SQL = text(
         s.bucket_start,
         count(r.id)                                            AS checks,
         count(r.id) FILTER (WHERE NOT r.is_success)            AS failures,
+        count(r.id) FILTER (WHERE r.is_degraded)               AS degraded,
         avg(r.response_time_ms)                                AS avg_ms,
         percentile_cont(0.95) WITHIN GROUP (ORDER BY r.response_time_ms) AS p95_ms,
         max(r.response_time_ms)                                AS max_ms
@@ -175,6 +179,7 @@ def get_timeseries(
                 bucket_start=row.bucket_start,
                 checks=row.checks,
                 failures=row.failures,
+                degraded=row.degraded,
                 avg_response_time_ms=_round(row.avg_ms),
                 p95_response_time_ms=_round(row.p95_ms),
                 max_response_time_ms=_round(row.max_ms),

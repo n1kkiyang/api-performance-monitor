@@ -3,8 +3,10 @@
 How it works, in a loop that runs forever:
   1. Every few seconds, ask the database which monitors are "due"
      (never checked, or last checked longer ago than their interval).
-  2. Check all due monitors at the same time (concurrently).
-  3. Save the results.
+  2. Check the due monitors at the same time (up to a limit), retrying
+     once if a failure looks temporary.
+  3. Judge each response with the monitor's rules (expected status,
+     slow threshold) and save the results.
 """
 
 import asyncio
@@ -38,43 +40,82 @@ def find_due_monitors() -> list[dict]:
         ):
             # Copy out plain values so we don't hold database objects
             # after the session is closed.
-            due.append({"id": monitor.id, "url": monitor.url, "method": monitor.method})
+            due.append(
+                {
+                    "id": monitor.id,
+                    "url": monitor.url,
+                    "method": monitor.method,
+                    "expected_status_code": monitor.expected_status_code,
+                    "degraded_threshold_ms": monitor.degraded_threshold_ms,
+                }
+            )
     return due
 
 
-async def check_one(client: httpx.AsyncClient, monitor: dict) -> dict:
-    """Make one request to a monitor's URL and measure how long it took."""
-    checked_at = datetime.now(timezone.utc)
+def judge(monitor: dict, status_code: int, elapsed_ms: float) -> dict:
+    """Decide what a response means, using the monitor's success rules."""
+    expected = monitor.get("expected_status_code")
+    if expected is not None:
+        is_success = status_code == expected
+        error = None if is_success else f"HTTP {status_code} (expected {expected})"
+    else:
+        # Default rule: 2xx and 3xx are fine; 4xx/5xx mean something is wrong.
+        is_success = status_code < 400
+        error = None if is_success else f"HTTP {status_code}"
+
+    threshold = monitor.get("degraded_threshold_ms")
+    is_degraded = is_success and threshold is not None and elapsed_ms > threshold
+    return {"is_success": is_success, "is_degraded": is_degraded, "error_message": error}
+
+
+async def attempt(client: httpx.AsyncClient, monitor: dict) -> dict:
+    """Make ONE request to the monitor's URL and measure how long it took."""
     start = time.perf_counter()  # a precise stopwatch
     try:
         response = await client.request(monitor["method"], monitor["url"])
-        elapsed_ms = (time.perf_counter() - start) * 1000
-        return {
-            "monitor_id": monitor["id"],
-            "status_code": response.status_code,
-            "response_time_ms": round(elapsed_ms, 2),
-            # 2xx and 3xx count as success; 4xx/5xx mean something is wrong.
-            "is_success": response.status_code < 400,
-            "error_message": None
-            if response.status_code < 400
-            else f"HTTP {response.status_code}",
-            "checked_at": checked_at,
-        }
     except httpx.TimeoutException:
         error = f"Timed out after {settings.request_timeout_seconds:g}s"
     except httpx.RequestError as exc:
         # DNS failure, connection refused, SSL problem, ...
         error = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
+    else:
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        return {
+            "status_code": response.status_code,
+            "response_time_ms": round(elapsed_ms, 2),
+            **judge(monitor, response.status_code, elapsed_ms),
+        }
 
     # We only get here if the request failed: no status code, no timing.
     return {
-        "monitor_id": monitor["id"],
         "status_code": None,
         "response_time_ms": None,
         "is_success": False,
+        "is_degraded": False,
         "error_message": error,
-        "checked_at": checked_at,
     }
+
+
+def worth_retrying(outcome: dict) -> bool:
+    """Retry only problems that are often temporary: no response at all
+    (network blip, timeout) or a 5xx server error. A 404 won't fix itself
+    in 2 seconds, so retrying it would just waste time."""
+    if outcome["is_success"]:
+        return False
+    status = outcome["status_code"]
+    return status is None or status >= 500
+
+
+async def check_one(client: httpx.AsyncClient, monitor: dict) -> dict:
+    """Check a monitor, retrying once if the failure looks temporary."""
+    checked_at = datetime.now(timezone.utc)  # when this check started
+    outcome = await attempt(client, monitor)
+    attempts = 1
+    if worth_retrying(outcome):
+        await asyncio.sleep(settings.retry_delay_seconds)
+        outcome = await attempt(client, monitor)  # the second try decides
+        attempts = 2
+    return {"monitor_id": monitor["id"], "checked_at": checked_at, "attempts": attempts, **outcome}
 
 
 def save_results(results: list[dict]) -> None:
@@ -91,6 +132,22 @@ def save_results(results: list[dict]) -> None:
         db.commit()
 
 
+async def check_all(client: httpx.AsyncClient, monitors: list[dict]) -> list[dict]:
+    """Check many monitors at the same time, but at most
+    `max_concurrent_checks` at once.
+
+    A Semaphore is like a parking lot with N spaces: each check takes a
+    space while it runs; when the lot is full, the next check waits."""
+    limit = asyncio.Semaphore(settings.max_concurrent_checks)
+
+    async def limited(monitor: dict) -> dict:
+        async with limit:
+            return await check_one(client, monitor)
+
+    # gather = start them all and wait for every one to finish.
+    return await asyncio.gather(*(limited(m) for m in monitors))
+
+
 async def run_due_checks(client: httpx.AsyncClient) -> None:
     # Database calls here are "blocking" (they make Python wait).
     # asyncio.to_thread runs them on a side thread so the web server
@@ -98,9 +155,7 @@ async def run_due_checks(client: httpx.AsyncClient) -> None:
     due = await asyncio.to_thread(find_due_monitors)
     if not due:
         return
-    # gather = run all the checks at the same time and wait for all of them.
-    # 10 monitors take about as long as the slowest one, not the sum of all.
-    results = await asyncio.gather(*(check_one(client, m) for m in due))
+    results = await check_all(client, due)
     await asyncio.to_thread(save_results, results)
 
 

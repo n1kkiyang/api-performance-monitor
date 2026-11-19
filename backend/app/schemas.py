@@ -20,6 +20,9 @@ class MonitorCreate(BaseModel):
     url: HttpUrl  # rejects things like "not-a-url" automatically
     method: Literal["GET", "HEAD"] = "GET"
     interval_seconds: int = Field(default=60, ge=10, le=3600)  # 10s to 1h
+    # Optional success rules (None = use the defaults).
+    expected_status_code: int | None = Field(default=None, ge=100, le=599)
+    degraded_threshold_ms: int | None = Field(default=None, ge=1, le=60000)
 
 
 class MonitorUpdate(BaseModel):
@@ -31,6 +34,9 @@ class MonitorUpdate(BaseModel):
     method: Literal["GET", "HEAD"] | None = None
     interval_seconds: int | None = Field(default=None, ge=10, le=3600)
     is_active: bool | None = None  # false = paused, true = running
+    # For these two, sending null CLEARS the rule (back to the default).
+    expected_status_code: int | None = Field(default=None, ge=100, le=599)
+    degraded_threshold_ms: int | None = Field(default=None, ge=1, le=60000)
 
 
 class MonitorRead(BaseModel):
@@ -47,6 +53,8 @@ class MonitorRead(BaseModel):
     is_active: bool
     created_at: datetime
     last_checked_at: datetime | None
+    expected_status_code: int | None
+    degraded_threshold_ms: int | None
 
 
 # ---------- Check results ----------
@@ -61,6 +69,8 @@ class CheckResultRead(BaseModel):
     status_code: int | None
     response_time_ms: float | None
     is_success: bool
+    is_degraded: bool  # succeeded, but slower than the monitor's threshold
+    attempts: int  # 2 = it needed a retry
     error_message: str | None
     checked_at: datetime
 
@@ -73,8 +83,9 @@ class MonitorStats(BaseModel):
     monitor_id: int
     period_hours: int
     total_checks: int
-    successful_checks: int
+    successful_checks: int  # includes degraded (slow but working) checks
     failed_checks: int
+    degraded_checks: int
     # None when there are no checks yet (can't divide by zero).
     uptime_percent: float | None
     avg_response_time_ms: float | None
@@ -86,6 +97,8 @@ class MonitorStats(BaseModel):
     last_checked_at: datetime | None
     # Did the most recent check succeed? None = never checked yet.
     last_is_success: bool | None
+    # Was the most recent check slow? None = never checked yet.
+    last_is_degraded: bool | None
 
 
 # ---------- Time series (for charts) ----------
@@ -96,6 +109,7 @@ class TimeBucket(BaseModel):
     bucket_start: datetime
     checks: int  # 0 = no data in this slot (e.g. the server was off)
     failures: int
+    degraded: int
     avg_response_time_ms: float | None
     p95_response_time_ms: float | None
     max_response_time_ms: float | None
