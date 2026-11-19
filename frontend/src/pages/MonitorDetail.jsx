@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
   deleteMonitor,
   getMonitor,
@@ -23,6 +24,7 @@ const RANGES = [
   { label: '7d', hours: 168 },
   { label: '30d', hours: 720 },
 ]
+const DEFAULT_RANGE = RANGES[2] // 24h
 
 function StatTile({ label, value, detail }) {
   return (
@@ -34,19 +36,30 @@ function StatTile({ label, value, detail }) {
   )
 }
 
-function MonitorDetail({ monitorId, onBack }) {
+function MonitorDetail() {
+  // From the URL: /monitors/5?range=7d -> monitorId 5, range "7d"
+  const monitorId = Number(useParams().monitorId)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
+
   const [monitor, setMonitor] = useState(null)
   const [stats, setStats] = useState(null)
   const [series, setSeries] = useState(null)
   const [results, setResults] = useState([])
   const [error, setError] = useState(null)
   const [editing, setEditing] = useState(false)
-  const [rangeHours, setRangeHours] = useState(24)
-  const rangeLabel = RANGES.find((r) => r.hours === rangeHours).label
+  // The time range lives in the URL, so a refresh or a shared link keeps it.
+  const range = RANGES.find((r) => r.label === searchParams.get('range')) ?? DEFAULT_RANGE
+  const rangeHours = range.hours
+  const rangeLabel = range.label
 
   // Changes whenever monitorId or rangeHours changes, which makes
   // usePolling reload right away with the new range.
   const load = useCallback(async () => {
+    if (!Number.isInteger(monitorId)) {
+      setError('Monitor not found') // e.g. /monitors/abc
+      return
+    }
     try {
       // Run the four requests at the same time, wait for all of them.
       const [newMonitor, newStats, newSeries, newResults] = await Promise.all([
@@ -87,7 +100,7 @@ function MonitorDetail({ monitorId, onBack }) {
     if (!window.confirm(`Delete "${monitor.name}" and all its results?`)) return
     try {
       await deleteMonitor(monitorId)
-      onBack()
+      navigate('/') // back to the list
     } catch (err) {
       setError(err.message)
     }
@@ -95,9 +108,9 @@ function MonitorDetail({ monitorId, onBack }) {
 
   return (
     <>
-      <button className="link-button" onClick={onBack}>
+      <Link className="back-link" to="/">
         ← All monitors
-      </button>
+      </Link>
 
       {error && <p className="error">{error}</p>}
       {!monitor && !error && <p className="muted">Loading…</p>}
@@ -155,7 +168,10 @@ function MonitorDetail({ monitorId, onBack }) {
               <button
                 key={r.hours}
                 aria-pressed={r.hours === rangeHours}
-                onClick={() => setRangeHours(r.hours)}
+                onClick={() =>
+                  // replace: switching ranges shouldn't fill the Back button history
+                  setSearchParams(r === DEFAULT_RANGE ? {} : { range: r.label }, { replace: true })
+                }
               >
                 {r.label}
               </button>

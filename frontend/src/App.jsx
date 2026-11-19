@@ -1,19 +1,26 @@
-import { useState } from 'react'
+import { Link, Route, Routes } from 'react-router'
 import Dashboard from './pages/Dashboard.jsx'
 import MonitorDetail from './pages/MonitorDetail.jsx'
 
-function App() {
-  // Which page to show: null = the dashboard, a number = that monitor's page.
-  // (A bigger app would use a router library so each page has its own URL.)
-  const [selectedId, setSelectedId] = useState(null)
+function NotFound() {
+  return (
+    <>
+      <h1>Page not found</h1>
+      <Link to="/">← All monitors</Link>
+    </>
+  )
+}
 
+function App() {
+  // Each URL shows one page. ":monitorId" is a placeholder: for
+  // /monitors/5, the detail page receives monitorId = "5".
   return (
     <main className="container">
-      {selectedId === null ? (
-        <Dashboard onSelect={setSelectedId} />
-      ) : (
-        <MonitorDetail monitorId={selectedId} onBack={() => setSelectedId(null)} />
-      )}
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/monitors/:monitorId" element={<MonitorDetail />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
     </main>
   )
 }

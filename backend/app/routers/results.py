@@ -3,27 +3,21 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import CheckResult
 from app.routers.monitors import get_monitor_or_404
 from app.schemas import CheckResultRead, MonitorStats, TimeBucket, TimeSeries
+from app.services.stats import MAX_HOURS, compute_stats, round2
 
 router = APIRouter(prefix="/monitors", tags=["results"])
-
-# Longest window we allow: matches the 30-day data retention.
-MAX_HOURS = 720
 
 # "Nice" bucket sizes to choose from, in seconds (1 min ... 1 day).
 BUCKET_SIZES = [60, 300, 900, 1800, 3600, 7200, 21600, 43200, 86400]
 # Aim for at most this many points on a chart: enough detail, still fast.
 TARGET_BUCKETS = 120
-
-
-def _round(value: float | None) -> float | None:
-    return None if value is None else round(value, 2)
 
 
 def choose_bucket_seconds(hours: int) -> int:
@@ -65,52 +59,7 @@ def get_stats(
 ):
     """Summary statistics for one monitor over the last `hours` hours."""
     get_monitor_or_404(db, monitor_id)
-    since = datetime.now(timezone.utc) - timedelta(hours=hours)
-
-    # One query computes every number at once, inside PostgreSQL.
-    # That's much faster than loading thousands of rows into Python.
-    row = db.execute(
-        select(
-            func.count().label("total"),
-            func.count().filter(CheckResult.is_success).label("ok"),
-            func.count().filter(CheckResult.is_degraded).label("degraded"),
-            func.avg(CheckResult.response_time_ms).label("avg"),
-            func.min(CheckResult.response_time_ms).label("min"),
-            func.max(CheckResult.response_time_ms).label("max"),
-            func.percentile_cont(0.95)
-            .within_group(CheckResult.response_time_ms)
-            .label("p95"),
-            func.max(CheckResult.checked_at).label("last"),
-        ).where(
-            CheckResult.monitor_id == monitor_id,
-            CheckResult.checked_at >= since,
-        )
-    ).one()
-
-    # Current status = the latest check ever (not limited to the time window).
-    latest = db.execute(
-        select(CheckResult.is_success, CheckResult.is_degraded)
-        .where(CheckResult.monitor_id == monitor_id)
-        .order_by(CheckResult.checked_at.desc())
-        .limit(1)
-    ).first()
-
-    return MonitorStats(
-        monitor_id=monitor_id,
-        period_hours=hours,
-        total_checks=row.total,
-        successful_checks=row.ok,
-        failed_checks=row.total - row.ok,
-        degraded_checks=row.degraded,
-        uptime_percent=_round(row.ok / row.total * 100) if row.total else None,
-        avg_response_time_ms=_round(row.avg),
-        min_response_time_ms=_round(row.min),
-        max_response_time_ms=_round(row.max),
-        p95_response_time_ms=_round(row.p95),
-        last_checked_at=row.last,
-        last_is_success=latest.is_success if latest else None,
-        last_is_degraded=latest.is_degraded if latest else None,
-    )
+    return compute_stats(db, [monitor_id], hours)[monitor_id]
 
 
 # Raw SQL here because it uses two PostgreSQL features that are clearer
@@ -180,9 +129,9 @@ def get_timeseries(
                 checks=row.checks,
                 failures=row.failures,
                 degraded=row.degraded,
-                avg_response_time_ms=_round(row.avg_ms),
-                p95_response_time_ms=_round(row.p95_ms),
-                max_response_time_ms=_round(row.max_ms),
+                avg_response_time_ms=round2(row.avg_ms),
+                p95_response_time_ms=round2(row.p95_ms),
+                max_response_time_ms=round2(row.max_ms),
             )
             for row in rows
         ],

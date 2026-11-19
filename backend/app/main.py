@@ -2,7 +2,6 @@ import asyncio
 from contextlib import asynccontextmanager, suppress
 
 from fastapi import Depends, FastAPI
-from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -13,6 +12,7 @@ from app.migrate import run_migrations
 from app.routers import monitors, results
 from app.services.checker import run_checker
 from app.services.cleanup import run_cleanup
+from app.spa import SPAStaticFiles
 
 
 @asynccontextmanager
@@ -55,7 +55,8 @@ def health(db: Session = Depends(get_db)):
     return {"status": "ok", "database": "connected"}
 
 
-# Serve the built React app at "/" (only if it has been built).
-# This must come LAST: it answers every path the routes above didn't match.
+# Serve the built React app at "/" (only if it has been built), including
+# deep links like /monitors/5. This must come LAST: it answers every path
+# the routes above didn't match.
 if settings.frontend_dist.is_dir():
-    app.mount("/", StaticFiles(directory=settings.frontend_dist, html=True), name="frontend")
+    app.mount("/", SPAStaticFiles(directory=settings.frontend_dist, html=True), name="frontend")

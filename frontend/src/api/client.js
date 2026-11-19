@@ -31,6 +31,9 @@ async function request(path, options = {}) {
 // ---------- Monitors ----------
 export const getMonitors = () => request('/monitors')
 
+// Every monitor with its stats, in one request: [{ monitor, stats }, ...]
+export const getSummary = (hours = 24) => request(`/monitors/summary?hours=${hours}`)
+
 export const getMonitor = (id) => request(`/monitors/${id}`)
 
 export const createMonitor = (data) =>

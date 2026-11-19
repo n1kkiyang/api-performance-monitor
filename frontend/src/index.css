@@ -337,8 +337,17 @@ button:disabled {
   background: var(--status-good);
 }
 
-.slot-fail {
-  background: var(--status-critical);
+/* Failure share, light -> dark (one hue; checked with the palette validator) */
+.slot-fail-few {
+  background: #eb9a9a;
+}
+
+.slot-fail-some {
+  background: #d65555;
+}
+
+.slot-fail-most {
+  background: #a51d1d;
 }
 
 .slot-empty {
@@ -383,4 +392,20 @@ button:disabled {
 
 .number-input {
   width: 180px;
+}
+
+/* ---------- Links ---------- */
+.back-link {
+  display: inline-block;
+  color: var(--accent);
+  text-decoration: none;
+  margin-bottom: 16px;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+a.monitor-card {
+  text-decoration: none;
 }

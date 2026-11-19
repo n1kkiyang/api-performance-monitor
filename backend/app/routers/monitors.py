@@ -1,12 +1,13 @@
 """Endpoints for managing monitors: create, list, get one, update, delete."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Monitor
-from app.schemas import MonitorCreate, MonitorRead, MonitorUpdate
+from app.schemas import MonitorCreate, MonitorRead, MonitorSummary, MonitorUpdate
+from app.services.stats import MAX_HOURS, compute_stats
 
 # prefix: every path below starts with /monitors.
 # tags: groups these endpoints together on the /docs page.
@@ -42,6 +43,20 @@ def create_monitor(data: MonitorCreate, db: Session = Depends(get_db)):
 @router.get("", response_model=list[MonitorRead])
 def list_monitors(db: Session = Depends(get_db)):
     return db.scalars(select(Monitor).order_by(Monitor.id)).all()
+
+
+# Must be declared BEFORE "/{monitor_id}": routes are matched in order, and
+# "/monitors/summary" would otherwise be read as a monitor with id "summary".
+@router.get("/summary", response_model=list[MonitorSummary])
+def monitors_summary(
+    hours: int = Query(24, ge=1, le=MAX_HOURS, description="Stats window in hours"),
+    db: Session = Depends(get_db),
+):
+    """Every monitor with its stats, in one request (used by the dashboard).
+    Before this, the dashboard sent 1 + N requests for N monitors."""
+    monitors = db.scalars(select(Monitor).order_by(Monitor.id)).all()
+    stats = compute_stats(db, [m.id for m in monitors], hours)
+    return [MonitorSummary(monitor=m, stats=stats[m.id]) for m in monitors]
 
 
 @router.get("/{monitor_id}", response_model=MonitorRead)

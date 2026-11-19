@@ -1,19 +1,17 @@
 import { useCallback, useState } from 'react'
-import { createMonitor, getMonitors, getStats } from '../api/client.js'
+import { createMonitor, getSummary } from '../api/client.js'
 import MonitorForm from '../components/MonitorForm.jsx'
 import MonitorList from '../components/MonitorList.jsx'
 import { usePolling } from '../hooks/usePolling.js'
 
-function Dashboard({ onSelect }) {
+function Dashboard() {
   const [items, setItems] = useState(null) // null = still loading the first time
   const [error, setError] = useState(null)
 
   const load = useCallback(async () => {
     try {
-      const monitors = await getMonitors()
-      // Fetch every monitor's stats at the same time.
-      const allStats = await Promise.all(monitors.map((m) => getStats(m.id)))
-      setItems(monitors.map((monitor, i) => ({ monitor, stats: allStats[i] })))
+      // One request returns every monitor together with its stats.
+      setItems(await getSummary())
       setError(null)
     } catch (err) {
       setError(err.message)
@@ -39,7 +37,7 @@ function Dashboard({ onSelect }) {
       {error && <p className="error">Could not load monitors: {error}. Is the backend running?</p>}
       {items === null && !error && <p className="muted">Loading monitors…</p>}
       {items?.length === 0 && <p className="muted">No monitors yet. Add one above.</p>}
-      {items?.length > 0 && <MonitorList items={items} onSelect={onSelect} />}
+      {items?.length > 0 && <MonitorList items={items} />}
     </>
   )
 }

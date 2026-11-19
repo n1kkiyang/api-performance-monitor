@@ -101,6 +101,13 @@ class MonitorStats(BaseModel):
     last_is_degraded: bool | None
 
 
+class MonitorSummary(BaseModel):
+    """One dashboard row: a monitor plus its stats."""
+
+    monitor: MonitorRead
+    stats: MonitorStats
+
+
 # ---------- Time series (for charts) ----------
 
 class TimeBucket(BaseModel):
