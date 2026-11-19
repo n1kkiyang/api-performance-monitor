@@ -22,3 +22,17 @@ lint:
 # Fails if models.py changed without a matching Alembic migration.
 check:
 	cd backend && .venv/bin/alembic check
+
+# A separate database full of made-up history, for trying the app or
+# taking screenshots without showing your real monitors.
+DEMO_DB_URL = postgresql+psycopg://localhost/api_monitor_demo
+
+.PHONY: demo-db demo
+demo-db:
+	createdb api_monitor_demo 2>/dev/null || true
+	cd backend && DATABASE_URL=$(DEMO_DB_URL) .venv/bin/python scripts/seed_demo.py
+
+# Build the frontend and serve the whole app on the demo data at :8001
+demo: demo-db
+	cd frontend && npm run build --silent
+	cd backend && DATABASE_URL=$(DEMO_DB_URL) .venv/bin/uvicorn app.main:app --port 8001
