@@ -5,16 +5,12 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
-    // Proxy: when the React app requests "/api/monitors", the Vite dev
-    // server forwards it to FastAPI as "http://localhost:8000/monitors".
+    // Proxy: during development, requests to /api/... are forwarded to
+    // FastAPI on port 8000 (which serves its API under /api too).
     // To the browser everything comes from one address, so there are no
-    // cross-origin (CORS) problems during development.
+    // cross-origin (CORS) problems.
     proxy: {
-      '/api': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, ''),
-      },
+      '/api': 'http://localhost:8000',
     },
   },
 })

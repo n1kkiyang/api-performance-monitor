@@ -1,0 +1,8 @@
+# Keep these out of the Docker build: big, rebuildable, or secret.
+.git
+.claude
+**/.env
+**/.venv
+**/__pycache__
+**/node_modules
+frontend/dist

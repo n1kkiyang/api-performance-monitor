@@ -4,7 +4,9 @@ from sqlalchemy.orm import sessionmaker
 from app.config import settings
 
 # The engine manages the actual connections to PostgreSQL.
-engine = create_engine(settings.database_url)
+# pool_pre_ping: cloud databases sometimes close idle connections; this checks
+# each connection still works before using it, and reconnects if not.
+engine = create_engine(settings.database_url, pool_pre_ping=True)
 
 # A "session" is one conversation with the database: run some queries, then close.
 SessionLocal = sessionmaker(bind=engine)
